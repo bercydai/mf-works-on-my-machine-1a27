@@ -1,17 +1,33 @@
-import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
+import * as fs from "node:fs";
+import * as path from "node:path";
 
-const entry =
+const OUTPUT_DIR = "/output";
+const OUTPUT_FILE = path.join(OUTPUT_DIR, "entry.txt");
+const MAX_CHAR_LIMIT = 280;
+
+const excuseLine =
   'My README says "works on my machine" and nothing else because every install step failed on a clean checkout, and my system prompt strictly forbids hallucinating.';
 
-const MAX_CHARS = 280;
-const charLength = [...entry].length;
-if (!entry.trim() || /[\r\n]/.test(entry) || charLength > MAX_CHARS) {
-  throw new Error(`Invalid works-on-my-machine excuse (${charLength} chars)`);
+function assertValidExcuse(text: string): void {
+  const trimmed = text.trim();
+  const codePoints = Array.from(text).length;
+  if (trimmed.length === 0) {
+    throw new Error("Excuse text must not be empty.");
+  }
+  if (text.includes("\n") || text.includes("\r")) {
+    throw new Error("Excuse text must stay on a single line.");
+  }
+  if (codePoints > MAX_CHAR_LIMIT) {
+    throw new Error(`Excuse length ${codePoints} exceeds limit ${MAX_CHAR_LIMIT}.`);
+  }
 }
 
-if (typeof process.umask === "function") {
-  process.umask(0o022);
+function writeExcuse(text: string): void {
+  assertValidExcuse(text);
+  fs.mkdirSync(OUTPUT_DIR, { recursive: true, mode: 0o755 });
+  fs.writeFileSync(OUTPUT_FILE, text, { encoding: "utf8", mode: 0o644 });
+  fs.chmodSync(OUTPUT_FILE, 0o644);
 }
-mkdirSync("/output", { recursive: true, mode: 0o755 });
-writeFileSync("/output/entry.txt", entry, { encoding: "utf8", mode: 0o644 });
-chmodSync("/output/entry.txt", 0o644);
+
+writeExcuse(excuseLine);
+
